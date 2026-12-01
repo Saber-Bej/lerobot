@@ -1795,26 +1795,25 @@ def test_rename_feature_carries_stats(sample_dataset, tmp_path):
     )
 
 
-def test_rename_feature_swap(sample_dataset, tmp_path):
-    """Swapping two names in one call is allowed and does not collide."""
+def test_rename_feature_swap(sample_dataset: LeRobotDataset, tmp_path: Path) -> None:
+    """Swapping names also swaps their data and statistics, despite an unchanged key set."""
     mock_version, mock_download = _mock_hub(tmp_path)
     with mock_version as mv, mock_download as md:
         mv.return_value = "v3.0"
         md.side_effect = lambda repo_id, **kwargs: str(kwargs.get("local_dir", tmp_path))
 
-        feature_info = {"dtype": "float32", "shape": (6,), "names": None}
-        with_extra = add_features(
-            sample_dataset,
-            features={"action_b": (np.random.randn(50, 6).astype(np.float32), feature_info)},
-            output_dir=tmp_path / "with_extra",
-        )
         swapped = rename_feature(
-            with_extra,
-            {"action": "action_b", "action_b": "action"},
+            sample_dataset,
+            {"action": "observation.state", "observation.state": "action"},
             output_dir=tmp_path / "swapped",
         )
 
-    assert set(swapped.meta.features) == set(with_extra.meta.features)
+    assert set(swapped.meta.features) == set(sample_dataset.meta.features)
+    for old_key, new_key in (("action", "observation.state"), ("observation.state", "action")):
+        torch.testing.assert_close(swapped[0][new_key], sample_dataset[0][old_key])
+        assert swapped.meta.stats[new_key].keys() == sample_dataset.meta.stats[old_key].keys()
+        for stat, expected in sample_dataset.meta.stats[old_key].items():
+            np.testing.assert_allclose(swapped.meta.stats[new_key][stat], expected)
 
 
 def test_modify_features_add_remove_and_rename(sample_dataset, tmp_path):

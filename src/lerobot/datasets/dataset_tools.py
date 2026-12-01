@@ -1392,7 +1392,8 @@ def _copy_episodes_metadata_and_stats(
 
     write_info(dst_meta.info, dst_meta.root)
 
-    if set(dst_meta.features.keys()) != set(src_dataset.meta.features.keys()):
+    # Swaps preserve the key set, but their statistics must still follow the rename.
+    if rename_features or set(dst_meta.features.keys()) != set(src_dataset.meta.features.keys()):
         logger.info("Recalculating dataset statistics...")
         if src_dataset.meta.stats:
             src_stats = {
